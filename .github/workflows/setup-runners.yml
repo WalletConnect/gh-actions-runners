@@ -65,15 +65,27 @@ jobs:
         run: terraform init -no-color
 
       - name: Configure Terraform Variables
+        env:
+          CPU: ${{ inputs.cpu }}
+          MEMORY: ${{ inputs.memory }}
+          COUNT: ${{ inputs.count }}
+          LABELS: ${{ inputs.labels }}
+          TIMEOUT: ${{ inputs.timeout }}
+          RUNNER_TOKEN: ${{ steps.gen-token.outputs.result }}
+          REPO_URL: https://github.com/${{ github.repository }}
+        # Inputs reach Terraform only as JSON strings/numbers (no shell or HCL
+        # injection); a tfvars file, as remote TFC runs ignore TF_VAR_* env.
         run: |
-          echo 'run_task=true' >> .auto.tfvars
-          echo 'cpu=${{ inputs.cpu }}' >> .auto.tfvars
-          echo 'memory=${{ inputs.memory }}' >> .auto.tfvars
-          echo 'runner_token="${{ steps.gen-token.outputs.result }}"' >> .auto.tfvars
-          echo 'repo_url="https://github.com/${{ github.repository }}"' >> .auto.tfvars
-          echo 'labels="${{ inputs.labels }}"' >> .auto.tfvars
-          echo 'desired_count=${{ inputs.count }}' >> .auto.tfvars
-          echo 'timeout="${{ inputs.timeout }}"' >> .auto.tfvars
+          jq -n '{
+            run_task: true,
+            cpu: (env.CPU | tonumber),
+            memory: (env.MEMORY | tonumber),
+            desired_count: (env.COUNT | tonumber),
+            labels: env.LABELS,
+            timeout: env.TIMEOUT,
+            runner_token: env.RUNNER_TOKEN,
+            repo_url: env.REPO_URL
+          }' > runner.auto.tfvars.json
 
       - name: Run task
         run: terraform plan -target=module.setup-runners -no-color

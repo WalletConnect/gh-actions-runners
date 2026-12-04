@@ -105,6 +105,9 @@ jobs:
           name: image-${{ matrix.images.name }}
           path: /tmp
       - name: Push the image to ECR
+        env:
+          IMAGE: ${{ matrix.images.name }}
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
-          docker load --input /tmp/image-${{ matrix.images.name }}.tar
-          docker image push --all-tags ${{ steps.login-ecr.outputs.registry }}/${{ matrix.images.name }}
+          docker load --input "/tmp/image-${IMAGE}.tar"
+          docker image push --all-tags "${REGISTRY}/${IMAGE}"
