@@ -1,9 +1,10 @@
 use aws_config::{BehaviorVersion, Region};
+use aws_sdk_ecs::operation::run_task::RunTaskOutput;
 use aws_sdk_ecs::types::{
     AwsVpcConfiguration, ContainerOverride, EphemeralStorage, KeyValuePair, NetworkConfiguration,
     Tag, TaskOverride,
 };
-use tracing::info;
+use tracing::{info, warn};
 
 pub async fn spawn_runner(
     runner_token: &str,
@@ -124,9 +125,66 @@ pub async fn spawn_runner(
         .map_err(|e| anyhow::anyhow!("failed to spawn runner: {e:?}"))?;
 
     for failure in result.failures() {
-        info!("failure: {failure:?}");
+        warn!("failure: {failure:?}");
     }
 
-    info!("spawned runner: {result:?}");
+    info!("{}", spawn_log(&result));
     Ok(())
+}
+
+fn spawn_log(result: &RunTaskOutput) -> String {
+    let arns = result
+        .tasks()
+        .iter()
+        .filter_map(|task| task.task_arn())
+        .collect::<Vec<_>>();
+    if arns.is_empty() {
+        "spawned runner: none".to_string()
+    } else {
+        format!("spawned runner: {}", arns.join(","))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aws_sdk_ecs::types::Task;
+
+    #[test]
+    fn spawn_log_has_no_overrides() {
+        let result = RunTaskOutput::builder()
+            .tasks(
+                Task::builder()
+                    .task_arn("arn:aws:ecs:eu-central-1:1:task/github-actions-runner/abc")
+                    .overrides(
+                        TaskOverride::builder()
+                            .container_overrides(
+                                ContainerOverride::builder()
+                                    .environment(
+                                        KeyValuePair::builder()
+                                            .name("RUNNER_TOKEN")
+                                            .value("secret-token")
+                                            .build(),
+                                    )
+                                    .build(),
+                            )
+                            .build(),
+                    )
+                    .build(),
+            )
+            .build();
+
+        let logged = spawn_log(&result);
+        assert_eq!(
+            logged,
+            "spawned runner: arn:aws:ecs:eu-central-1:1:task/github-actions-runner/abc"
+        );
+        assert!(!logged.contains("secret-token"));
+    }
+
+    #[test]
+    fn spawn_log_without_tasks() {
+        let result = RunTaskOutput::builder().build();
+        assert_eq!(spawn_log(&result), "spawned runner: none");
+    }
 }

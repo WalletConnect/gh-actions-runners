@@ -16,6 +16,8 @@ module "lambda" {
   local_existing_package     = "./webhook-runners/target/lambda/webhook-runners/bootstrap.zip"
   create_lambda_function_url = true
 
+  cloudwatch_logs_retention_in_days = 14
+
   environment_variables = {
     RUST_BACKTRACE        = 1,
     GITHUB_APP_ID         = var.github_app_id,
