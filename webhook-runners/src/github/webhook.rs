@@ -62,8 +62,6 @@ pub async fn handle_webhook(headers: HeaderMap, body: Body) -> anyhow::Result<Re
             .map_err(|e| anyhow::anyhow!("failed to build response: {e}"))?);
     }
 
-    info!("webhook received: {:?}", String::from_utf8_lossy(&body));
-
     let payload = serde_json::from_slice::<Payload>(&body)
         .map_err(|e| anyhow::anyhow!("failed to parse payload: {e}"))?;
 
@@ -93,6 +91,10 @@ pub async fn handle_webhook(headers: HeaderMap, body: Body) -> anyhow::Result<Re
     }
 
     if payload.workflow_job.labels.len() != 2 {
+        info!(
+            "skipping {}: expected 2 labels, got {:?}",
+            payload.workflow_job.html_url, payload.workflow_job.labels
+        );
         return Ok(build_response(StatusCode::OK)
             .map_err(|e| anyhow::anyhow!("failed to build response: {e}"))?);
     }
@@ -105,6 +107,10 @@ pub async fn handle_webhook(headers: HeaderMap, body: Body) -> anyhow::Result<Re
     let config_label = if let Some(label) = config_label {
         label
     } else {
+        info!(
+            "skipping {}: no aws-ecs- label in {:?}",
+            payload.workflow_job.html_url, payload.workflow_job.labels
+        );
         return Ok(build_response(StatusCode::OK)
             .map_err(|e| anyhow::anyhow!("failed to build response: {e}"))?);
     };
