@@ -17,6 +17,13 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # Must stay on octocrab's jsonwebtoken major (see webhook-runners/Cargo.toml):
+      # a different major makes EncodingKey a distinct type and fails to compile.
+      # Drop this once octocrab moves to the next major.
+      - dependency-name: "jsonwebtoken"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: "github-actions"
     directory: "/"
