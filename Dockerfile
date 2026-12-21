@@ -1,4 +1,4 @@
-FROM myoung34/github-runner:2.339.0-ubuntu-noble
+FROM myoung34/github-runner:2.339.1-ubuntu-noble
 
 # modify actions runner binaries to allow custom cache server implementation
 # https://gha-cache-server.falcondev.io/getting-started
